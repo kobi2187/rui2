@@ -166,6 +166,7 @@ proc stateProps(spec: BrandSpec, base: ThemeProps, hue: Color,
 proc brandTheme*(spec: BrandSpec): Theme =
   ## A complete theme from a brand spec. See the module comment.
   var s = spec
+  let declaredOnAccent = if spec.onAccent.isSet: some(spec.onAccent) else: none(Color)
   if not s.onAccent.isSet: s.onAccent = Color(r: 255, g: 255, b: 255, a: 255)
   if not s.info.isSet: s.info = s.accent
   if not s.success.isSet: s.success = DefaultSuccess
@@ -192,6 +193,7 @@ proc brandTheme*(spec: BrandSpec): Theme =
     if s.backgroundScale > 0: result.assets.backgroundScale = some(s.backgroundScale)
   result.brandPalette = BrandPalette(
     primaryColor: some(s.accent), accentColor: some(s.accent),
+    onAccentColor: declaredOnAccent,
     surfaceColor: some(s.canvas), neutralLight: some(s.border),
     neutralDark: some(s.text), errorColor: some(s.danger),
     successColor: some(s.success))
