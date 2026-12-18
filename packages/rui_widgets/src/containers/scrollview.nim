@@ -35,10 +35,14 @@ template scrollbarWidthOf(w: untyped): float =
   ## Scrollbar thickness: the prop, else the theme's (16 if it names none).
   fingerSized(themedSize(w.scrollbarWidth, currentTheme.metrics.scrollbarThickness.get(16.0)))
 
-const
-  BackgroundColor = Color(r: 245, g: 245, b: 245, a: 255)
-  TrackColor = Color(r: 220, g: 220, b: 220, a: 255)
-  BorderColor = Color(r: 180, g: 180, b: 180, a: 255)
+proc themedScrollColors(): tuple[bg, track, border: Color] =
+  ## A scroll view sits inside a card or a page; its chrome follows the theme
+  ## instead of painting the old light-gray placeholder. The default intent's
+  ## background is the theme's surface colour.
+  let props = currentTheme.getThemeProps(ThemeIntent.Default, ThemeState.Normal)
+  let bg = props.backgroundColor.get(currentTheme.canvasColor())
+  let border = props.borderColor.get(Color(r: 180, g: 180, b: 180, a: 255))
+  (bg, mix(bg, border, 0.45), border)
 
 proc asRectangle*(r: Rect): Rectangle =
   Rectangle(x: r.x, y: r.y, width: r.width, height: r.height)
@@ -98,6 +102,7 @@ defineWidget(ScrollView):
     scrollbarColor: tuple[r, g, b, a: uint8] = (150'u8, 150'u8, 150'u8, 255'u8)
     scrollSpeed: float = 20.0  # Pixels per wheel tick
     wrapToWidth: bool = false  # Content is laid out at the viewport's width (so a Wrap wraps, a form fills it) and scrolls only down
+    transparent: bool = false   # Skip viewport background/border (keep scrollbars)
 
   state:
     scrollOffsetX: float
@@ -280,14 +285,16 @@ defineWidget(ScrollView):
       return true
 
   render:
-    drawRectangle(widget.bounds.asRectangle, BackgroundColor)
+    let (bg, trackColor, borderColor) = themedScrollColors()
+    if not widget.transparent:
+      drawRectangle(widget.bounds.asRectangle, bg)
 
     let bars = scrollBarsFor(widget.extent)
 
     if bars.vertical:
       let track = verticalTrack(widget.bounds, widget.padding,
                                 scrollbarWidthOf(widget), bars)
-      drawRectangle(track.asRectangle, TrackColor)
+      drawRectangle(track.asRectangle, trackColor)
       let len = thumbLength(track.height, bars.innerHeight,
                             widget.contentHeight)
       let off = thumbOffset(track.height, len, widget.scrollOffsetY,
@@ -299,7 +306,7 @@ defineWidget(ScrollView):
     if bars.horizontal:
       let track = horizontalTrack(widget.bounds, widget.padding,
                                   scrollbarWidthOf(widget), bars)
-      drawRectangle(track.asRectangle, TrackColor)
+      drawRectangle(track.asRectangle, trackColor)
       let len = thumbLength(track.width, bars.innerWidth, widget.contentWidth)
       let off = thumbOffset(track.width, len, widget.scrollOffsetX,
                             widget.extent.maxScrollX(bars))
@@ -307,4 +314,5 @@ defineWidget(ScrollView):
                               width: len, height: track.height - 4),
                     widget.thumbColor)
 
-    drawRectangleLines(widget.bounds.asRectangle, 1.0, BorderColor)
+    if not widget.transparent:
+      drawRectangleLines(widget.bounds.asRectangle, 1.0, borderColor)
