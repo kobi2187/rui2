@@ -29,6 +29,7 @@ defineWidget(RadioButton):
     selectedValue: string = ""
     disabled: bool = false
     intent: ThemeIntent = Default
+    dotInk: Color = Color()   # alpha 0: theme default (accent or auto ink)
 
   actions:
     onChange(value: string)
@@ -65,7 +66,8 @@ defineWidget(RadioButton):
     let box = Rect(x: widget.bounds.x,
                    y: widget.bounds.y + (widget.bounds.height - size) / 2,
                    width: size, height: size)
-    drawRadioButton(box, widget.selectedValue == widget.value, props, widget.hovered, widget.focused)
+    drawRadioButton(box, widget.selectedValue == widget.value, props,
+                    widget.hovered, widget.focused, dotInk = widget.dotInk)
 
     let textColor = props.foregroundColor.get(Color(r: 60, g: 60, b: 60, a: 255))
     let style = props.captionStyle(textColor)
