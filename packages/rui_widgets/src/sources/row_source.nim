@@ -47,6 +47,35 @@ type
     pollerId: int
     polling: bool
 
+  FilterModel* = Link[seq[ColumnFilter]]
+
+proc newFilterModel*(): FilterModel =
+  ## Reactive model for typed, source-facing column filters.
+  newLink(newSeq[ColumnFilter]())
+
+proc setFilter*(model: FilterModel, column: string, op: FilterOp, text: string) =
+  ## Replace the filter for `column`, preserving filters for other columns.
+  var filters = model.value
+  for i, filter in filters:
+    if filter.column == column:
+      filters[i] = ColumnFilter(column: column, op: op, text: text)
+      model.value = filters
+      return
+  filters.add ColumnFilter(column: column, op: op, text: text)
+  model.value = filters
+
+proc clearFilter*(model: FilterModel, column: string) =
+  ## Remove `column`'s filter, leaving all other filters in place.
+  var filters: seq[ColumnFilter]
+  var changed = false
+  for filter in model.value:
+    if filter.column == column:
+      changed = true
+    else:
+      filters.add filter
+  if changed:
+    model.value = filters
+
 # ---------------------------------------------------------------------------
 # What a source answers (override these)
 
