@@ -48,5 +48,7 @@ suite "button queue":
     drainButtonQueue(events)
     src.push GuiEvent(kind: evMouseMove, priority: epHigh, timestamp: getMonoTime(), mousePos: at)
     for e in events: src.push e
-    app.stepHeadless()
+    # A frame has a time budget for events; on a slow machine the rest of them
+    # wait for the next frame, so the click may take a few to arrive.
+    for _ in 1 .. 5: app.stepHeadless()
     check clicks == 1
