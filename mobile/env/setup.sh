@@ -27,7 +27,7 @@ do_apt() {
   local pkgs="xvfb imagemagick xdotool unzip zip libpango1.0-dev libcairo2-dev
     libasound2-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev
     libxcursor-dev libxinerama-dev libxkbcommon-dev libwayland-bin fonts-dejavu-core
-    fonts-roboto clang cmake ninja-build pkg-config libgtk-3-dev mesa-utils"
+    fonts-roboto clang cmake ninja-build pkg-config libgtk-3-dev mesa-utils python3-numpy python3-pil"
   local missing=""
   for p in $pkgs; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
   [ -z "$missing" ] && { echo "apt: all present"; return; }
