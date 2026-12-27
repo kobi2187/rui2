@@ -1,0 +1,5 @@
+Padding - @0,0 560x400
+  Column - @16,16 528x368
+    TextInput - @16,16 528x41 tabstop
+    Expanded - @16,67 528x317
+      DataTable - @16,67 528x317 tabstop

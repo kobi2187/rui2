@@ -156,6 +156,31 @@ proc typedFilterHandler[W](table: W, colId: string): proc(t: string) {.closure.}
   ## holds its own column: a closure made inside the loop shared one.
   result = proc(t: string) = table.applyTypedFilter(colId, t)
 
+proc bindFilterInput*(input: TextInput, model: FilterModel,
+                      column: string, op: FilterOp = foContains) =
+  ## Bind an existing text input to one column in a FilterModel.
+  let previousOnChange = input.onChange
+  input.onChange = proc(text: string) =
+    if text.len == 0:
+      model.clearFilter(column)
+    else:
+      model.setFilter(column, op, text)
+    if previousOnChange != nil:
+      previousOnChange(text)
+
+  model.bindTo(input, proc(filters: seq[ColumnFilter]) =
+    if input.focused:
+      return
+    var wanted = ""
+    for filter in filters:
+      if filter.column == column:
+        wanted = filter.text
+        break
+    if input.text != wanted:
+      input.text = wanted
+      input.cursorPos = wanted.len
+      input.layoutDirty = true)
+
 template ensureEditors(widget: untyped) =
   ## One TextInput per filterable column, children of the table so they take
   ## clicks and keys like any other. Created once, then kept in step with
@@ -395,6 +420,17 @@ defineWidget(DataTable):
     widget.vbar.drawBar(barTrackOf(widget, m), m.rows.contentHeight(viewCount(widget)), m.viewHeight,
                         widget.scrollY, props)
     drawThemedBorder(widget.bounds, props, widget.focused)
+
+proc bindFilterModel*(table: DataTable, model: FilterModel) =
+  ## Drive this table's RowSource from model state. The model itself has no
+  ## widget dependency; Link handles dirtiness and this adapter forwards values.
+  if table.source == nil:
+    raise newException(ValueError, "bindFilterModel requires a bound RowSource")
+  if not table.source.canFilter:
+    raise newException(ValueError, "the bound RowSource does not support filtering")
+  model.bindTo(table, proc(filters: seq[ColumnFilter]) =
+    if table.source != nil and table.source.canFilter:
+      table.source.setFilters(filters))
 
 proc bindRows*(table: DataTable, source: LinkSeq[DataRow]) =
   ## Show `source` as the table's data and follow its edits one by one.
