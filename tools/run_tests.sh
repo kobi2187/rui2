@@ -184,10 +184,15 @@ if [ "$FAIL" -gt 0 ]; then
   echo
   echo "== failures (full logs in $LOGS) =="
   for name in "${FAILED_NAMES[@]}"; do
-    base="${name%% *}"; base="${base#gl}"; base="${base# }"
-    [ "$name" = "unit tests" ] && grep -B2 -E "FAILED|Check failed" "$LOGS/all.out" | head -30 | sed 's/^/    /'
-    for f in "$LOGS/$base.build" "$LOGS/$base.out" "$LOGS/gl_$base.out"; do
-      [ -s "$f" ] && { echo "--- $f"; tail -15 "$f" | sed 's/^/    /'; }
+    case "$name" in          # each stage names its logs its own way
+      "unit tests") grep -B2 -E "FAILED|Check failed" "$LOGS/all.out" | head -30 | sed 's/^/    /'; continue ;;
+      "unit tests "*) logs=("$LOGS/all.build") ;;
+      "gl "*) logs=("$LOGS/gl_${name#gl }.out") ;;
+      "compile "*) logs=("$LOGS/x_${name#compile }.build") ;;
+      *) logs=("$LOGS/${name%% *}.build" "$LOGS/${name%% *}.out") ;;
+    esac
+    for f in "${logs[@]}"; do
+      [ -s "$f" ] && { echo "--- $f"; tail -40 "$f" | sed 's/^/    /'; }
     done
   done
 fi
