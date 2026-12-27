@@ -79,3 +79,50 @@ suite "pointer routing":
     let before = r.app.hoverTracker.hovered
     r.pointerMove(1, 150, 150)
     check r.app.hoverTracker.hovered == before
+
+suite "what is clipped away does not take the pointer":
+  # Each container is 100 px high with a 300 px probe in it and a button's
+  # worth of page below: a press there belongs to the page.
+  proc overflowing(container: Widget): (Rig, Probe, Probe) =
+    let inside = probe(false)
+    let below = probe(false)
+    container.addChild(Widget(inside).frame(width = 80.0, height = 300.0))
+    let root = newVStack(padding = 0.0, spacing = 0.0)
+    root.addChild(container.frame(width = 100.0, height = 100.0))
+    root.addChild(Widget(below).frame(width = 100.0, height = 100.0))
+    (newRig(root, 200, 400), inside, below)
+
+  func presses(p: Probe): int = p.seen.countIt(it[0] == evMouseDown)
+
+  test "content scrolled out of a ScrollView":
+    let view = newScrollView()
+    let (r, inside, below) = overflowing(view)
+    r.click(50, 150)
+    check inside.presses == 0 and below.presses == 1
+    r.click(50, 50)
+    check inside.presses == 1
+    view.scrollOffsetY = 150
+    view.layoutDirty = true
+    r.frame()
+    r.click(50, 50)                    # still there, showing its middle
+    check inside.presses == 2
+
+  test "a modal inside a ScrollView keeps the whole window":
+    let view = newScrollView()
+    let box = newMessageBox(message = "Sure?")
+    let (r, _, below) = overflowing(view)
+    view.addChild(box)
+    r.frame()
+    box.show()
+    r.frame()
+    r.click(50, 150)
+    check below.presses == 0 and box.isVisible
+
+  test "the hidden part of a Clip still does, as its doc says":
+    let clip = newClip(cut = EdgeInsets(bottom: 50))
+    let inside = probe(false)
+    clip.addChild(Widget(inside))
+    let r = newRig(clip.frame(width = 100.0, height = 100.0), 200, 200)
+    let c = centre(inside)
+    r.click(c.x, inside.bounds.y + inside.bounds.height - 5)
+    check inside.presses == 1

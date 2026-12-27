@@ -18,6 +18,18 @@ import messagebox_layout
 export messagebox_layout
 
 proc finish(widget: Widget, res: MessageBoxResult)
+proc messagePanel*(widget: Widget): Rect
+proc messageRect*(widget: Widget): Rect
+
+const
+  MessageLeft = 70.0'f32       # past the symbol
+  MessageRight = 20.0'f32
+  MessageTop = 58.0'f32        # below the title bar
+  MessageBottom = ButtonHeight + 30.0'f32
+  ScreenMargin = 20.0'f32
+
+func messageStyle(color = Color()): TextStyle =
+  TextStyle(fontFamily: "", fontSize: 14.0, color: color)
 
 defineWidget(MessageBox):
   props:
@@ -43,7 +55,7 @@ defineWidget(MessageBox):
     on_mouse_down:
       if not widget.isVisible:
         return false
-      let panel = panelRect(widget.bounds, widget.dialogWidth, widget.dialogHeight)
+      let panel = messagePanel(widget)
       for button in dialogButtons(panel, widget.buttons):
         if button.rect.contains(event.mousePos.x, event.mousePos.y):
           widget.finish(button.res)
@@ -54,7 +66,7 @@ defineWidget(MessageBox):
     on_mouse_move:
       if not widget.isVisible:
         return false
-      let panel = panelRect(widget.bounds, widget.dialogWidth, widget.dialogHeight)
+      let panel = messagePanel(widget)
       var newHover = mrNone
       for button in dialogButtons(panel, widget.buttons):
         if button.rect.contains(event.mousePos.x, event.mousePos.y):
@@ -90,30 +102,45 @@ defineWidget(MessageBox):
       return
 
     let intent = intentFor(widget.messageType)
-    let panel = panelRect(widget.bounds, widget.dialogWidth, widget.dialogHeight)
+    let panel = messagePanel(widget)
     let props = drawModalFrame(widget, panel, widget.title, intent)
 
     let iconRect = Rect(x: panel.x + 20, y: panel.y + 50, width: 32, height: 32)
     drawAlertSymbol(iconRect, alertLevelFor(widget.messageType),
                     props.foregroundColor)
 
-    # Wrap the message inside the panel instead of letting it run off the edge.
-    let style = TextStyle(fontFamily: "", fontSize: 14.0,
-                          color: props.foregroundColor.get(
-                            Color(r: 60, g: 60, b: 60, a: 255)),
-                          bold: false, italic: false, underline: false)
-    let messageRect = Rect(
-      x: panel.x + 70, y: panel.y + 58,
-      width: panel.width - 90,
-      height: panel.height - 58 - ButtonHeight - 30
-    )
-    drawText(widget.message, messageRect, style, TextAlign.Left)
+    drawTextLayout(TextLayout(
+      text: widget.message, rect: messageRect(widget), wrap: true, align: TextAlign.Left,
+      style: messageStyle(props.foregroundColor.get(Color(r: 60, g: 60, b: 60, a: 255)))))
 
     for button in dialogButtons(panel, widget.buttons):
       let bProps = currentTheme.getThemeProps(intent,
         if button.res == widget.hoverResult: Hovered else: Normal)
       drawButton(button.rect, button.label, bProps,
                  hovered = button.res == widget.hoverResult)
+
+proc messageHeight(box: MessageBox): float32 =
+  ## The height of the message, wrapped to the panel's width.
+  measureTextWrapped(box.message, messageStyle(),
+                     box.dialogWidth - MessageLeft - MessageRight).height
+
+proc messagePanel*(widget: Widget): Rect =
+  ## The box in the middle of the screen: `dialogWidth` by `dialogHeight`, or
+  ## taller for a message that needs it, as far as the window allows. Painting
+  ## and clicks both read this, so they cannot drift apart.
+  let box = MessageBox(widget)
+  let needed = MessageTop + box.messageHeight + MessageBottom
+  let tallest = max(box.dialogHeight, box.bounds.height - ScreenMargin)
+  panelRect(box.bounds, box.dialogWidth, clamp(needed, box.dialogHeight, tallest))
+
+proc messageRect*(widget: Widget): Rect =
+  ## Where the message goes: midway between the title bar and the buttons.
+  let box = MessageBox(widget)
+  let panel = box.messagePanel
+  let room = panel.height - MessageTop - MessageBottom
+  let height = min(box.messageHeight, room)
+  Rect(x: panel.x + MessageLeft, y: panel.y + MessageTop + (room - height) / 2,
+       width: panel.width - MessageLeft - MessageRight, height: height)
 
 proc finish(widget: Widget, res: MessageBoxResult) =
   ## Close with `res`, the button or key that answered.

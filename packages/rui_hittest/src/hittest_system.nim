@@ -14,7 +14,7 @@
 
 import interval_tree
 import rui_core
-import std/[sets, hashes, algorithm]
+import std/[sets, hashes, algorithm, options]
 
 type
   HitTestSystem* = object
@@ -140,9 +140,26 @@ proc rebuildFromWidgets*(system: var HitTestSystem, widgets: openArray[Widget]) 
 # Spatial Queries
 # ============================================================================
 
+proc isShownAt(widget: Widget, x, y: float32): bool =
+  ## Whether every container round `widget` lets it show at (x, y): a row
+  ## scrolled out of a ScrollView keeps its bounds, but is not there to press.
+  ##
+  ## A Clip (`softClip`) cuts only the drawing, and a modal (a `hitLayer` of its
+  ## own) covers the window whatever it is nested in.
+  var w = widget
+  while w.parent != nil and w.hitLayer <= 0:
+    w = w.parent
+    if w.childClip.isSome and not w.softClip:
+      let c = w.childClip.get
+      if not Rect(x: w.bounds.x + c.x, y: w.bounds.y + c.y,
+                  width: c.width, height: c.height).contains(x, y):
+        return false
+  true
+
 proc findWidgetsAt*(system: HitTestSystem, x, y: float32): seq[Widget] =
   ## Find all widgets at point (x, y)
   ## Returns widgets sorted by z-index (front to back)
+  ## Parts that a container clips away (`childClip`) are not there.
   ##
   ## Complexity: O(log n + k) where k is the number of results
 
@@ -160,7 +177,7 @@ proc findWidgetsAt*(system: HitTestSystem, x, y: float32): seq[Widget] =
     if widget in ySet:
       # Double-check that the point is actually inside
       # (the interval tree gives us candidates, but we need exact check)
-      if widget.bounds.contains(x, y):
+      if widget.bounds.contains(x, y) and widget.isShownAt(x, y):
         result.add(widget)
 
   # Sort front-to-back.
