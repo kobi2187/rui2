@@ -3,7 +3,7 @@
 ## so the page under them -- however deeply nested -- gets none of its clicks;
 ## closed, the page has the pointer back.
 
-import std/unittest
+import std/[strutils, unittest]
 import rui
 import ui_harness
 from raylib import KeyboardKey
@@ -92,3 +92,34 @@ suite "every modal holds the pointer and lets it go the same way":
       r.frame()
       r.click(button)
       check clicks == 1
+
+suite "a message box holds its message":
+  proc shown(message: string, w = 800, h = 600): (Rig, MessageBox) =
+    let root = newVStack()
+    let box = newMessageBox(message = message, buttons = mbYesNo)
+    root.addChild(box)
+    let r = newRig(root, w, h)
+    box.show()
+    r.frame()
+    (r, box)
+
+  test "a short message leaves the panel at its given size":
+    let (_, box) = shown("Sure?")
+    check box.messagePanel == panelRect(box.bounds, box.dialogWidth, box.dialogHeight)
+
+  test "a long one wraps, and the panel grows to hold it":
+    for message in ["word ".repeat(120), "no_place_to_break_".repeat(40), "line\n".repeat(20)]:
+      let (r, box) = shown(message)
+      let panel = box.messagePanel
+      let text = box.messageRect
+      check panel.width == box.dialogWidth and panel.height > box.dialogHeight
+      check text.x >= panel.x and text.x + text.width <= panel.x + panel.width
+      let yes = dialogButtons(panel, box.buttons)[0]
+      check text.y >= panel.y and text.y + text.height <= yes.rect.y
+      r.click(yes.rect.x + 5, yes.rect.y + 5)          # drawn and clicked in one place
+      check box.dialogResult == mrYes
+
+  test "it never outgrows the window":
+    let (_, box) = shown("word ".repeat(3000))
+    let panel = box.messagePanel
+    check panel.y >= 0 and panel.y + panel.height <= 600
