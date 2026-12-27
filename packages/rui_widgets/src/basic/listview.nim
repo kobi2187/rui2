@@ -42,7 +42,8 @@ template totalItems*(widget: untyped): int =
 template viewportOf*(widget: untyped): RowViewport =
   ## A template, not a proc: the ListView type does not exist until the macro
   ## below has expanded, and the widget body needs this.
-  rowViewport(top = widget.bounds.y, height = widget.bounds.height,
+  rowViewport(top = widget.bounds.y + widget.rowInset,
+              height = max(0.0'f32, widget.bounds.height - 2 * widget.rowInset),
               rowHeight = rowH(widget), scrollY = widget.scrollY)
 
 defineWidget(ListView):
@@ -55,6 +56,8 @@ defineWidget(ListView):
     showScrollbar: bool = true
     disabled: bool = false
     intent: ThemeIntent = Default
+    rowInset: float32 = 0.0        # keeps a selected row off the panel's rounded edge
+    rowRadius: float32 = 0.0       # rounds the selected/hovered row background
 
   state:
     selection: HashSet[int]
@@ -225,8 +228,10 @@ defineWidget(ListView):
     if widget.source != nil and visible.b >= visible.a:
       widget.source.want(visible.a, visible.b)
     for itemIdx in visible:
-      let itemRect = Rect(x: widget.bounds.x, y: v.rowTop(itemIdx),
-                          width: listWidth, height: itemH)
+      let itemRect = Rect(x: widget.bounds.x + widget.rowInset,
+                          y: v.rowTop(itemIdx),
+                          width: max(0.0'f32, listWidth - 2 * widget.rowInset),
+                          height: itemH)
       if widget.source != nil and widget.source.rowState(itemIdx) == rsPending:
         # Known to exist, not here yet: a placeholder in the theme's disabled look.
         drawListItem(itemRect, "...", pendingProps)
@@ -237,7 +242,8 @@ defineWidget(ListView):
       drawListItem(itemRect, text, props,
                    selected = itemIdx in widget.selection,
                    hovered = itemIdx == widget.hoverIndex,
-                   focused = widget.focused and itemIdx == widget.focusIndex)
+                   focused = widget.focused and itemIdx == widget.focusIndex,
+                   radius = widget.rowRadius)
     endClip(clip)
 
     if widget.showScrollbar:

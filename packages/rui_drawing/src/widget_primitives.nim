@@ -389,13 +389,18 @@ proc keepFinishRoom*(widget: Widget, props: ThemeProps, well = false) =
   widget.effectReach = props.finishReach(well, widget.focused)
 
 proc drawSelectionBackground*(rect: Rect, props: ThemeProps,
-                             selected = false, hovered = false) =
-  ## Draw background for selectable items (list items, menu items)
+                             selected = false, hovered = false,
+                             radius = 0.0'f32) =
+  ## Draw background for selectable items (list items, menu items). A positive
+  ## `radius` rounds the fill, for list rows inset inside a rounded panel.
   if selected:
     let selColor = props.activeColor.get(Color(r: 100, g: 150, b: 255, a: 255))
-    drawRect(rect, selColor)
+    if radius > 0: drawRoundedRect(rect, radius, selColor)
+    else: drawRect(rect, selColor)
   elif hovered:
-    drawRect(rect, hoverFill(props))
+    let fill = hoverFill(props)
+    if radius > 0: drawRoundedRect(rect, radius, fill)
+    else: drawRect(rect, fill)
 
 # ============================================================================
 # Widget Primitives (compose compound parts)
@@ -447,8 +452,11 @@ proc drawCheckbox*(rect: Rect, checked: bool, props: ThemeProps,
     drawThemedFocusRing(rect, props)
 
 proc drawRadioButton*(rect: Rect, selected: bool, props: ThemeProps,
-                      hovered = false, focused = false) =
-  ## A radio button: a ring the theme's stroke thick, with the accent dot.
+                      hovered = false, focused = false,
+                      dotInk = Color()) =
+  ## A radio button: a ring the theme's stroke thick, with the accent dot. A
+  ## `dotInk` with alpha paints the dot in that colour instead; white makes it
+  ## read as a white or hollow centre, depending on the theme's finish.
   let w = max(1.0'f32, props.strokeWidth)
   let cx = rect.x + rect.width / 2
   let cy = rect.y + rect.height / 2
@@ -457,6 +465,9 @@ proc drawRadioButton*(rect: Rect, selected: bool, props: ThemeProps,
   let ring = if selected: accent else: borderFor(props, focused, false)
   let bg = if hovered: props.hoverColor.get(props.backgroundColor.get(WHITE))
            else: props.backgroundColor.get(WHITE)
+  let dot = if dotInk.a > 0: dotInk else: onFillInk(accent)
+  let flatDot = if dotInk.a > 0: dotInk else: accent
+  let bevelDot = if dotInk.a > 0: dotInk else: props.foregroundColor.get(BLACK)
   let c = Vector2(x: cx, y: cy)
   if props.bevelStyle.get(Flat) != Flat:
     # A bevelled theme (BeOS): a sunken round well. The dark crescent above-left and
@@ -470,19 +481,19 @@ proc drawRadioButton*(rect: Rect, selected: bool, props: ThemeProps,
     drawSmoothDisc(c, r - 2, shade)
     drawSmoothDisc(Vector2(x: cx + 1, y: cy + 1), r - 3, bg)
     if selected:
-      drawSmoothDisc(c, r * 0.42, props.foregroundColor.get(BLACK))
+      drawSmoothDisc(c, r * 0.42, bevelDot)
     return
   if selected and props.gloss.get(0) > 0:
     # A gel theme (Aqua): the whole button a glossy drop of the accent, a dot in it.
     drawBox(Rect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r), r, accent, accent, 0,
             props.accentFinish)
-    drawSmoothDisc(c, r * 0.32, onFillInk(accent))
+    drawSmoothDisc(c, r * 0.32, dot)
     return
   let ringW = if selected: max(w, r * 0.3) else: w
   drawSmoothDisc(c, r, ring)
   drawSmoothDisc(c, max(0.0'f32, r - ringW), bg)
   if selected:
-    drawSmoothDisc(c, r * 0.38, accent)
+    drawSmoothDisc(c, r * 0.38, flatDot)
   if focused:
     drawSmoothRing(c, max(0.0'f32, r - ringW), props.focusRingWidth.get(2.0),
                    props.focusRingColor.get(accent))
@@ -785,10 +796,11 @@ proc drawRowIcon*(rect: Rect, icon: RowIcon, props: ThemeProps) =
 
 proc drawListItem*(rect: Rect, text: string, props: ThemeProps,
                    selected = false, hovered = false, focused = false,
-                   icon = riNone) =
+                   icon = riNone, radius = 0.0'f32) =
   ## List item = selection background + optional icon + padded text
-  ## (same as menu item but without submenu arrow)
-  drawSelectionBackground(rect, props, selected, hovered)
+  ## (same as menu item but without submenu arrow). A positive `radius` rounds
+  ## the selected/hovered row fill.
+  drawSelectionBackground(rect, props, selected, hovered, radius)
   let row = if selected: selectedRowProps(props) else: props
   if icon == riNone:
     drawThemedPaddedText(text, rect, row)
