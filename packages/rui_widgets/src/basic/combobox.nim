@@ -34,9 +34,16 @@ template closedHeight*(w: untyped): float32 =
 type ComboSource* = proc(): tuple[items: seq[string], selected, hover: int] {.closure.}
   ## What an open ComboList shows, asked of its ComboBox when it paints.
 
+const ComboListPadding = 5.0'f32
+  ## Space between the popup's rounded edge and the row backgrounds. Without
+  ## it the selected row covered the top corners and the popup read as a
+  ## square block.
+
 template rowsOf(list: untyped): RowViewport =
-  ## The list's rows as they sit in its bounds, scrolled.
-  rowViewport(list.bounds.y, list.bounds.height, max(1'f32, list.itemHeight), list.scrollY)
+  ## The rows inside the popup's padded panel, scrolled.
+  rowViewport(list.bounds.y + ComboListPadding,
+              max(0.0'f32, list.bounds.height - 2 * ComboListPadding),
+              max(1'f32, list.itemHeight), list.scrollY)
 
 defineWidget(ComboList):
   ## When the window has less room than the items need (popupRect shrinks it),
@@ -57,6 +64,7 @@ defineWidget(ComboList):
 
   init:
     widget.floating = true
+    widget.floatAbove()          # room for the popup shadow, and frosted glass
 
   events:
     on_mouse_wheel:
@@ -92,14 +100,16 @@ defineWidget(ComboList):
     let s = widget.source()
     let props = widget.fieldProps
     let v = rowsOf(widget)
+    drawFloatingShadow(widget.bounds, props)
     drawThemedBackground(widget.bounds, props.glassy)     # frosted in a glass theme
     let clip = beginClip(widget.bounds)
     for i in v.visibleRange(s.items.len):
-      drawListItem(Rect(x: widget.bounds.x, y: v.rowTop(i),
-                        width: widget.bounds.width, height: widget.itemHeight),
+      drawListItem(Rect(x: widget.bounds.x + ComboListPadding, y: v.rowTop(i),
+                        width: widget.bounds.width - 2 * ComboListPadding,
+                        height: widget.itemHeight),
                    s.items[i], props, selected = i == s.selected, hovered = i == s.hover)
     endClip(clip)
-    widget.vbar.drawBar(widget.barTrack, v.contentHeight(s.items.len), widget.bounds.height,
+    widget.vbar.drawBar(widget.barTrack, v.contentHeight(s.items.len), v.height,
                         widget.scrollY, props)
     drawThemedBorder(widget.bounds, props)
 
@@ -262,7 +272,8 @@ defineWidget(ComboBox):
 
     # The list hangs below the box -- or above it, when the window has no
     # room below.
-    let listH = float32(widget.items.len) * widget.itemHeight
+    let listH = float32(widget.items.len) * widget.itemHeight +
+                2 * ComboListPadding
     widget.list.bounds = popupRect(widget.bounds, widget.bounds.width, listH, shrink = true)
     widget.list.scrollY = widget.list.viewport.clampScroll(widget.list.scrollY, widget.items.len)
     widget.list.itemHeight = widget.itemHeight

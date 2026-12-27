@@ -388,6 +388,13 @@ proc keepFinishRoom*(widget: Widget, props: ThemeProps, well = false) =
   ## which runs before painting, from every widget that draws a finished box.
   widget.effectReach = props.finishReach(well, widget.focused)
 
+proc accentInk*(fill: Color): Color =
+  ## The ink a selection or accent-dot uses on `fill`: the theme's declared
+  ## `onAccent`, or whichever of white and black contrasts more when it names
+  ## none. The theme's text colour is the ink on its own background, not this.
+  let declared = currentTheme.brandPalette.onAccentColor
+  if declared.isSome: declared.get() else: onFillInk(fill)
+
 proc drawSelectionBackground*(rect: Rect, props: ThemeProps,
                              selected = false, hovered = false) =
   ## Draw background for selectable items (list items, menu items)
@@ -476,7 +483,7 @@ proc drawRadioButton*(rect: Rect, selected: bool, props: ThemeProps,
     # A gel theme (Aqua): the whole button a glossy drop of the accent, a dot in it.
     drawBox(Rect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r), r, accent, accent, 0,
             props.accentFinish)
-    drawSmoothDisc(c, r * 0.32, onFillInk(accent))
+    drawSmoothDisc(c, r * 0.32, accentInk(accent))
     return
   let ringW = if selected: max(w, r * 0.3) else: w
   drawSmoothDisc(c, r, ring)
@@ -696,11 +703,10 @@ proc drawTooltip*(text: string, rect: Rect,
 
 proc selectedRowProps(props: ThemeProps): ThemeProps =
   ## The props a selected menu or list row is drawn with: its caption in the ink
-  ## that reads on the accent fill the selection sits on. The theme's text colour
-  ## is the ink on its own background, which is not that fill.
+  ## the theme puts on the accent fill the selection sits on.
   let fill = props.activeColor.get(Color(r: 100, g: 150, b: 255, a: 255))
   result = props
-  result.foregroundColor = some(onFillInk(fill))
+  result.foregroundColor = some(accentInk(fill))
 
 proc drawMenuItem*(rect: Rect, text: string, props: ThemeProps,
                    selected = false, hovered = false, hasSubmenu = false) =

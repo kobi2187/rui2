@@ -18,6 +18,7 @@ type
     primaryColor*: Option[Color]      # Main brand color (logo, primary actions)
     secondaryColor*: Option[Color]    # Supporting color
     accentColor*: Option[Color]       # Highlights, CTAs, important elements
+    onAccentColor*: Option[Color]     # Ink declared to sit on the accent (unset: auto)
     neutralLight*: Option[Color]      # Light backgrounds, dividers
     neutralDark*: Option[Color]       # Dark text, icons
     surfaceColor*: Option[Color]      # Card/panel backgrounds
