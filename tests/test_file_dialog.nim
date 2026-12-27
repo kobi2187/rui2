@@ -161,6 +161,13 @@ suite "FileDialog":
     # where it is on the way, so what is beside it moves with it).
     check d.pane.slide.target == 0.0
     check d.pane.summary == "1"
+    # Let it finish: the left edge moves right as it folds, so a click aimed at
+    # a pane still moving misses it when the next frame comes a little late.
+    for _ in 1 .. 200:
+      if d.pane.bounds.width <= d.pane.stripWidth: break
+      sleep(5)
+      r.frame()
+    check d.pane.bounds.width == d.pane.stripWidth
     r.click(d.pane.bounds.x + 8, d.pane.bounds.y + 60)       # anywhere on the strip
     check d.pane.expanded
 
